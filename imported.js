@@ -46,3 +46,20 @@ async function prepareRecordedClip(clip){
    pause:()=>source.video.pause(),dispose(){photos.forEach(img=>img.src='');source.dispose();}};
  }catch(e){source.dispose();throw e;}
 }
+
+// Check stored media before export; never silently shorten the user's timeline.
+async function validateStoryDurations(story){
+ const mismatches=[];
+ for(let i=0;i<story.length;i++){
+  const clip=story[i],blob=clip.playbackBlob||clip.sourceBlob;if(!blob)continue;
+  let source;
+  try{
+   if(cancelled)throw Error('검사를 취소했어요.');
+   source=await openImportedVideo(blob);
+   const actual=source.video.duration;
+   if(!Number.isFinite(actual)||actual<=0)throw Error(`${i+1}번 컷의 영상 길이를 읽지 못했어요.`);
+   if(actual<clip.seconds-.15)mismatches.push(`${i+1}번 컷: 설정 ${Number(clip.seconds.toFixed(2))}초 / 파일 ${Number(actual.toFixed(2))}초`);
+  }finally{source?.dispose();}
+ }
+ if(mismatches.length)throw Error(`영상 길이가 달라 저장을 진행하지 않았어요.\n${mismatches.join('\n')}\n기존 컷은 유지돼요. 해당 컷의 앨범 원본을 설정한 길이로 다시 가져온 뒤 확인해 주세요.`);
+}

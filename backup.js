@@ -80,6 +80,13 @@ async function makeCleanBackup(clip){
   await paint(i);await wait(Math.max(0,start+(i+1)*clip.seconds*1000/clip.frames.length-performance.now()));
  }rec.stop();await ended;
  const blob=await stampBackup(new Blob(chunks,{type:type.includes('mp4')?'video/mp4':'video/webm'}),clip);
+ let verified;
+ try{
+  verified=await loadVideoFile(blob,()=>cancelled);
+  const actual=verified.video.duration;
+  if(!Number.isFinite(actual)||Math.abs(actual-clip.seconds)>Math.max(.15,clip.seconds*.02))throw Error('변환된 영상 길이가 맞지 않아 저장하지 않았어요. 촬영 데이터는 유지했어요. 담기를 눌러 다시 시도해 주세요.');
+ }finally{verified?.dispose();}
+
  return new File([blob],`qwervlog-${clip.capturedAt?Date.parse(clip.capturedAt):'unknown'}-${clip.mode}.${type.includes('mp4')?'mp4':'webm'}`,{type:blob.type,lastModified:clip.capturedAt?Date.parse(clip.capturedAt):Date.now()});
  }finally{if(rec.state!=='inactive')rec.stop();output.getTracks().forEach(t=>t.stop());c.width=0;c.height=0;}
 }
