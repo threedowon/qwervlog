@@ -346,9 +346,29 @@ function detectPadding(source){
 // Space grapheme clusters, keeping emoji sequences and Korean syllables intact.
 function captionGlyphs(text){return typeof Intl.Segmenter==='function'?[...new Intl.Segmenter('ko',{granularity:'grapheme'}).segment(text)].map(x=>x.segment):Array.from(text);}
 function drawCaption(c,text,x,y){
- const glyphs=captionGlyphs(text),spacing=.8;let size=21,widths,total;
- do{c.font=`400 ${size}px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", Arial, sans-serif`;widths=glyphs.map(g=>c.measureText(g).width);total=widths.reduce((a,b)=>a+b,0)+Math.max(0,glyphs.length-1)*spacing;if(total<=490||size<=10)break;size--;}while(true);
- c.textAlign='left';for(const method of ['strokeText','fillText']){let left=x-total/2;glyphs.forEach((g,i)=>{c[method](g,left,y);left+=widths[i]+spacing;});}
+ const spacing=.8,maxWidth=490,lineHeight=29;
+ c.font='400 21px -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", Arial, sans-serif';
+ const width=gs=>gs.reduce((sum,g)=>sum+c.measureText(g).width,0)+Math.max(0,gs.length-1)*spacing;
+ const lines=[];
+ for(const paragraph of String(text).split(/\r?\n/)){
+  let line=[];
+  for(const glyph of captionGlyphs(paragraph)){
+   if(line.length&&width([...line,glyph])>maxWidth){
+    const lastSpace=line.lastIndexOf(' ');
+    if(lastSpace>0){lines.push(line.slice(0,lastSpace));line=line.slice(lastSpace+1);}
+    else{lines.push(line);line=[];}
+    if(line.length&&width([...line,glyph])>maxWidth){lines.push(line);line=[];}
+   }
+   if(line.length||glyph!==' ')line.push(glyph);
+  }
+  while(line.at(-1)===' ')line.pop();
+  lines.push(line);
+ }
+ c.textAlign='left';
+ for(const method of ['strokeText','fillText'])lines.forEach((glyphs,row)=>{
+  let left=x-width(glyphs)/2;
+  for(const glyph of glyphs){c[method](glyph,left,y+row*lineHeight);left+=c.measureText(glyph).width+spacing;}
+ });
 }
 
 function syncCollageIcon(){$('collageToggle').setAttribute('aria-pressed',String($('collage').checked));}
