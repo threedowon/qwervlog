@@ -46,20 +46,3 @@ async function prepareRecordedClip(clip){
    pause:()=>source.video.pause(),dispose(){photos.forEach(img=>img.src='');source.dispose();}};
  }catch(e){source.dispose();throw e;}
 }
-
-// Adapt the transient playback plan only. Leave clip data and opening speed intact.
-function fitStorySegment(segment,actual){
- if(!Number.isFinite(actual)||actual<=0)throw Error('영상 길이를 읽지 못했어요.');
- const available=actual-(segment.start||0);
- if(available<=0)throw Error('재생할 구간이 없어요.');
- if(segment.intro){
-  segment.seconds=Math.min(segment.seconds,available/(segment.playbackRate||1));
-  return false;
- }
- if(available<segment.seconds-.15){
-  segment.playbackRate=available/segment.seconds;
-  if(segment.playbackRate<.0625)throw Error('영상이 너무 짧아 속도를 맞출 수 없어요. 기존 컷은 유지돼요.');
-  return true;
- }
- return false;
-}

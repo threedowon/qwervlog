@@ -14,10 +14,10 @@ class ClipStore {
  }
  async checkpoint(clip){await this.write(s=>{s.put(clip,'clip:'+clip.id);s.put(clip.id,'pending-id');});this.ids.add(clip.id);}
  async discard(id){await this.write(s=>{s.delete('pending-id');s.delete('clip:'+id);s.delete('edit:'+id);});this.ids.delete(id);}
- async save(clips){
+ async save(clips,replaceId=null){
   const snapshot=clips.slice();
   await this.write(s=>{
-   for(const clip of snapshot)if(!this.ids.has(clip.id))s.put(clip,'clip:'+clip.id);
+   for(const clip of snapshot)if(clip.id===replaceId||!this.ids.has(clip.id))s.put(clip,'clip:'+clip.id);
    // Metadata stays small, even when a clip was checkpointed before editing.
    for(const clip of snapshot)s.put({caption:clip.caption,time:clip.time,collage:clip.collage},'edit:'+clip.id);
    const ids=new Set(snapshot.map(c=>c.id));for(const id of this.ids)if(!ids.has(id)){s.delete('clip:'+id);s.delete('edit:'+id);}

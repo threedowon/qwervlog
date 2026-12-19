@@ -32,7 +32,7 @@ async function toggleCamera(){
  syncCameraToggle();
 }
 
-function lock(on){busy=on;document.body.classList.toggle('busy',on);for(const id of ['shootTab','galleryTab','textEdit','keep','retake','reviewEdit','reviewPlay','collageToggle','durationOpen'])$(id).disabled=on||(Boolean(pendingClip)&&!['keep','retake','reviewEdit','reviewPlay'].includes(id));for(const id of ['record','cameraStart','flip','normal','timelapse','duration','upload','galleryUpload','play','export','caption','time','collage','zoom'])$(id).disabled=on||(['play','export'].includes(id)&&!clips.length);$('cancel').hidden=!on;syncCameraToggle();syncZoomButtons();syncTimeControl();renderList();if(!on&&pendingClip&&reviewPlayback.id!==pendingClip.id)void playPendingClip();}
+function lock(on){if(on)scanVersion++;busy=on;document.body.classList.toggle('busy',on);for(const id of ['shootTab','galleryTab','textEdit','keep','retake','reviewEdit','reviewPlay','collageToggle','durationOpen'])$(id).disabled=on||(Boolean(pendingClip)&&!['keep','retake','reviewEdit','reviewPlay'].includes(id));for(const id of ['record','cameraStart','flip','normal','timelapse','duration','upload','galleryUpload','play','export','caption','time','collage','zoom'])$(id).disabled=on||(['play','export'].includes(id)&&!clips.length);$('cancel').hidden=!on;syncCameraToggle();syncZoomButtons();syncTimeControl();renderList();if(!on&&pendingClip&&reviewPlayback.id!==pendingClip.id)void playPendingClip();}
 function setMode(m){mode=m;$('normal').classList.toggle('selected',m==='normal');$('timelapse').classList.toggle('selected',m==='timelapse');updateDurationLabels();}
 function updateDurationLabels(){
  $('normal').textContent=`일반 ${clipLengths.normal}초`;$('timelapse').textContent=`타임랩스 ${clipLengths.timelapse}초`;
@@ -77,10 +77,10 @@ function renderList(){
   const check=document.createElement('input');check.type='checkbox';check.className='openingCheck';check.checked=opening.ids.includes(clip.id);check.disabled=busy||Boolean(clip.sourceBlob);check.hidden=Boolean(clip.sourceBlob);check.setAttribute('aria-label',`${i+1}번째 컷 오프닝에 포함`);
   check.onpointerdown=e=>e.stopPropagation();check.onclick=e=>e.stopPropagation();
   check.onchange=()=>{opening.ids=check.checked?[...opening.ids.filter(id=>id!==clip.id),clip.id]:opening.ids.filter(id=>id!==clip.id);syncOpening();void saveOpening();};thumb.append(check);
-  item.append(thumb,edit,handle,modify,del);root.append(item);bindClipDrag(item);
+  item.append(thumb,edit,handle,modify,del);addRepairRow(item,clip,i);root.append(item);bindClipDrag(item);
  });
  $('total').textContent=`${clips.length} CUTS · ${Number(clips.reduce((s,c)=>s+c.seconds,0).toFixed(1))}초`;
- syncOpening();
+ syncOpening();void scanGallery();
  for(const id of ['play','export'])$(id).disabled=busy||!clips.length;
 }
 
@@ -218,13 +218,20 @@ async function prepareClip(clip){
   return get(i);
  }};
 }
-async function sequence(exporting,onlyOpening=false){if(!clips.length||busy)return;const plan=sequencePlan(clips,opening,onlyOpening);if(!plan.length)return;if(!exporting){previewOpeningOnly=onlyOpening;openSequencePreview();}cancelled=false;lock(true);releaseCamera();if(exporting){if(resultURL)URL.revokeObjectURL(resultURL);resultURL=null;resultBlob=null;$('result').removeAttribute('src');$('result').load();$('downloadArea').hidden=true;}$('empty').hidden=true;let recorder=null,outputStream=null;const resources=new Set();let finished=false;const prepare=async clip=>{const media=await prepareClip(clip);if(finished){media.dispose?.();throw Error('미리보기가 종료됐어요.');}resources.add(media);return media;};try{let adjusted=0;status('컷을 준비하고 있어요…');const openingMedia=await prepareOpeningMedia(plan,exporting);for(const m of openingMedia.values())resources.add(m);let media=openingMedia.get(plan[0])||await prepare(plan[0].clip);drawSequenceFrame(await media.frame(0),media.photos,plan[0],0,media.bounds);let chunks=[];if(exporting){if(!window.MediaRecorder||!canvas.captureStream)throw Error('이 브라우저에서는 영상 저장을 지원하지 않아요. 최신 Safari 또는 Chrome에서 열어주세요.');let type=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));if(!type)throw Error('지원되는 영상 저장 형식을 찾지 못했어요.');outputStream=canvas.captureStream(30);recorder=new MediaRecorder(outputStream,{mimeType:type,videoBitsPerSecond:16000000});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}}
+async function sequence(exporting,onlyOpening=false){if(!clips.length||busy)return;const plan=sequencePlan(clips,opening,onlyOpening);if(!plan.length)return;if(!exporting){previewOpeningOnly=onlyOpening;openSequencePreview();}cancelled=false;lock(true);releaseCamera();if(exporting){if(resultURL)URL.revokeObjectURL(resultURL);resultURL=null;resultBlob=null;$('result').removeAttribute('src');$('result').load();$('downloadArea').hidden=true;}$('empty').hidden=true;let recorder=null,outputStream=null;const resources=new Set();let finished=false;const prepare=async clip=>{const media=await prepareClip(clip);if(finished){media.dispose?.();throw Error('미리보기가 종료됐어요.');}resources.add(media);return media;};try{if(exporting)requireCompleteStory();status('컷을 준비하고 있어요…');const openingMedia=await prepareOpeningMedia(plan,exporting);for(const m of openingMedia.values())resources.add(m);let media=openingMedia.get(plan[0])||await prepare(plan[0].clip);drawSequenceFrame(await media.frame(0),media.photos,plan[0],0,media.bounds);let chunks=[];if(exporting){if(!window.MediaRecorder||!canvas.captureStream)throw Error('이 브라우저에서는 영상 저장을 지원하지 않아요. 최신 Safari 또는 Chrome에서 열어주세요.');let type=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));if(!type)throw Error('지원되는 영상 저장 형식을 찾지 못했어요.');outputStream=canvas.captureStream(30);recorder=new MediaRecorder(outputStream,{mimeType:type,videoBitsPerSecond:16000000});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}}
 for(let index=0;index<plan.length;index++){
  const segment=plan[index],clip=segment.clip;
  // Safari must not warm up another video while this clip is being recorded.
  if(index>0){if(openingMedia.has(segment))media=openingMedia.get(segment);else media=await prepare(clip);}
  if(cancelled)throw Error("미리보기를 중단했어요.");
- if(media.duration!=null&&fitStorySegment(segment,media.duration))adjusted++;
+ if(media.duration!=null){
+  const issue=durationIssue(clip,media.duration);
+  if(issue&&!segment.intro){
+   mediaChecks.set(clip,issue);
+   if(exporting)requireCompleteStory();
+  }
+  segment.seconds=Math.min(segment.seconds,media.duration-(segment.start||0));
+ }
  const sourceStart=segment.start||0,playbackRate=segment.playbackRate||1;
 
  await media.start?.(sourceStart,playbackRate);
@@ -246,7 +253,7 @@ for(let index=0;index<plan.length;index++){
  if(index+1<plan.length&&!openingMedia.has(plan[index+1])&&recorder?.state==='recording')recorder.pause();
  media.dispose?.();resources.delete(media);openingMedia.delete(segment);
 }
-const notice=adjusted?('짧게 읽힌 '+adjusted+'개 컷을 느리게 재생해 설정 길이에 맞췄어요. '):'';
+const notice=!onlyOpening&&clips.some(c=>mediaChecks.get(c))?'길이가 부족한 컷은 원래 속도로만 재생했어요. ':'';
 if(recorder){await new Promise((res,rej)=>{recorder.onstop=res;recorder.onerror=()=>rej(Error('영상 저장 중 오류가 발생했어요.'));recorder.stop()});resultBlob=new Blob(chunks,{type:recorder.mimeType});if(resultURL)URL.revokeObjectURL(resultURL);resultURL=URL.createObjectURL(resultBlob);$('result').src=resultURL;$('download').href=resultURL;$('download').download=`after-hours-${new Date().toISOString().slice(0,10)}.${resultBlob.type.includes('mp4')?'mp4':'webm'}`;$('downloadArea').hidden=false;status(notice+`완성했어요! ${Number(plan.reduce((s,c)=>s+c.seconds,0).toFixed(1))}초 · 1080×1920 · ${resultBlob.type.includes('mp4')?'MP4':'WebM'} · 아래에서 다운로드하거나 공유하세요.`)}else{status(notice+'모든 컷을 재생했어요.');if($('sequencePreview').open)$('sequenceProgress').textContent=notice+'모든 컷을 재생했어요.';}}catch(e){status(!exporting&&!$('sequencePreview').open?'미리보기를 닫았어요.':e.message);if(!exporting&&$('sequencePreview').open)$('sequenceProgress').textContent=e.message;if(recorder&&recorder.state!=='inactive')recorder.stop()}finally{finished=true;for(const media of resources)media.dispose?.();outputStream?.getTracks().forEach(t=>t.stop());lock(false);if(!exporting)$('sequenceReplay').hidden=!$('sequencePreview').open;}}
 $('cameraStart').disabled=true;$('cameraStart').setAttribute('aria-label','위의 카메라 토글을 켜주세요');$('cameraToggle').onchange=toggleCamera;$('zoom').oninput=changeZoom;$('flip').onclick=()=>{facing=facing==='environment'?'user':'environment';camera()};$('normal').onclick=()=>setMode('normal');$('timelapse').onclick=()=>setMode('timelapse');$('record').onclick=record;$('cancel').onclick=()=>{cancelled=true};$('upload').onchange=e=>importVideo(e.target.files[0]);$('play').onclick=()=>sequence(false);$('export').onclick=()=>sequence(true);$('share').onclick=async()=>{try{let file=new File([resultBlob],$('download').download,{type:resultBlob.type});if(navigator.canShare?.({files:[file]}))await navigator.share({files:[file]});else $('download').click()}catch(e){if(e.name!=='AbortError')status('공유하지 못했어요. 다운로드 버튼으로 저장해주세요.')}};document.addEventListener('visibilitychange',()=>{if(document.hidden&&busy)cancelled=true});window.addEventListener('pagehide',()=>stream?.getTracks().forEach(t=>t.stop()));setMode('normal');syncTimeControl();syncCameraToggle();const storageReady=initDB();
 
@@ -268,7 +275,7 @@ function openSettings(textOnly=false){
  syncTimeControl();$('editTime').disabled=$('time').disabled;
  $('settingsSheet').classList.toggle('captionOnly',textOnly&&!pendingClip&&$('galleryScreen').hidden);openCaptionSheet();if(textOnly){$('editCaption').focus({preventScroll:true});}
 }
-function showScreen(screen){if(busy||pendingClip)return;const gallery=screen==='gallery';selectionRenderToken++;stopLive();$('shootScreen').hidden=gallery;$('galleryScreen').hidden=!gallery;(gallery?$('galleryStage'):$('cameraStage')).prepend(document.querySelector('.viewer'));$('shootTab').setAttribute('aria-current',gallery?'false':'page');$('galleryTab').setAttribute('aria-current',gallery?'page':'false');if(gallery){releaseCamera();if(clips.length)select(selected>=0?selected:clips.length-1);else $('empty').hidden=false;}else{selected=-1;if(stream?.active)resumeCamera();else{$('empty').hidden=false;if(cameraEnabled)camera();}}status(gallery?'컷을 선택해 문구를 바꾸거나 순서를 정리하세요.':'준비되면 촬영 버튼을 눌러주세요.');}
+function showScreen(screen){if(busy||pendingClip)return;const gallery=screen==='gallery';selectionRenderToken++;stopLive();$('shootScreen').hidden=gallery;$('galleryScreen').hidden=!gallery;(gallery?$('galleryStage'):$('cameraStage')).prepend(document.querySelector('.viewer'));$('shootTab').setAttribute('aria-current',gallery?'false':'page');$('galleryTab').setAttribute('aria-current',gallery?'page':'false');if(gallery){cancelled=false;releaseCamera();void scanGallery();if(clips.length)select(selected>=0?selected:clips.length-1);else $('empty').hidden=false;}else{selected=-1;if(stream?.active)resumeCamera();else{$('empty').hidden=false;if(cameraEnabled)camera();}}status(gallery?'컷을 선택해 문구를 바꾸거나 순서를 정리하세요.':'준비되면 촬영 버튼을 눌러주세요.');}
 function startNext(){resetPendingPlayback();pendingClip=null;for(const id of ['shootTab','galleryTab','textEdit','collageToggle','durationOpen'])$(id).disabled=false;$('captureDock').hidden=false;$('reviewDock').hidden=true;$('textEdit').hidden=false;selected=-1;if(stream?.active)resumeCamera();else{$('empty').hidden=false;ctx.clearRect(0,0,canvas.width,canvas.height);if(cameraEnabled)camera();}syncCameraToggle();}
 function discardSettings(){
  settingsOriginal=null;
@@ -400,7 +407,7 @@ function reorderClipsByIds(items,ids){const map=new Map(items.map(c=>[c.id,c]));
 function bindClipDrag(item){
  let drag=null;
  item.addEventListener('pointerdown',e=>{
-  if(busy||e.button!==0||e.target.closest('.deleteClip,.modifyClip')||(!item.classList.contains('selected')&&!e.target.closest('.dragHandle')))return;
+  if(busy||e.button!==0||e.target.closest('.deleteClip,.modifyClip,.repairRow')||(!item.classList.contains('selected')&&!e.target.closest('.dragHandle')))return;
   if(clips.length<2)return;
   const r=item.getBoundingClientRect();drag={id:e.pointerId,startY:e.clientY,y:e.clientY,offset:e.clientY-r.top,rect:r,ghost:null,raf:0,active:false};
   item.setPointerCapture(e.pointerId);
