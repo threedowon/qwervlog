@@ -75,7 +75,7 @@ async function makeCleanBackup(clip){
  await paint(0);const output=c.captureStream(VIDEO_FPS),rec=new MediaRecorder(output,{mimeType:type,videoBitsPerSecond:16000000}),chunks=[];
  const ended=new Promise((res,rej)=>{rec.onstop=res;rec.onerror=()=>rej(Error('원본 영상 준비에 실패했어요.'));});ended.catch(()=>{});
  rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
- try{rec.start(1000);const start=performance.now();for(let i=0;i<clip.frames.length;i++){
+ try{rec.start();const start=performance.now();for(let i=0;i<clip.frames.length;i++){
   if(cancelled||document.hidden)throw Error('원본 준비가 중단됐어요. 원본 저장을 다시 눌러주세요.');
   await paint(i);await wait(Math.max(0,start+(i+1)*clip.seconds*1000/clip.frames.length-performance.now()));
  }rec.stop();await ended;

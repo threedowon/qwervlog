@@ -37,7 +37,7 @@ function compactRecording(clip,file){
  const old=clip.frames;clip.playbackBlob=file;clip.frames=frames;clip.sourceBounds=bounds;clip.photoIndices=[0,1,2];old.length=0;
 }
 async function prepareRecordedClip(clip){
- const source=await openImportedVideo(clip.playbackBlob);
+ const source=await openRecording(clip.playbackBlob,clip.seconds);
 
  try{
   const photos=await Promise.all(collageFrames(clip).map(image));
@@ -47,19 +47,19 @@ async function prepareRecordedClip(clip){
  }catch(e){source.dispose();throw e;}
 }
 
-// Check stored media before export; never silently shorten the user's timeline.
-async function validateStoryDurations(story){
- const mismatches=[];
- for(let i=0;i<story.length;i++){
-  const clip=story[i],blob=clip.playbackBlob||clip.sourceBlob;if(!blob)continue;
-  let source;
-  try{
-   if(cancelled)throw Error('검사를 취소했어요.');
-   source=await openImportedVideo(blob);
-   const actual=source.video.duration;
-   if(!Number.isFinite(actual)||actual<=0)throw Error(`${i+1}번 컷의 영상 길이를 읽지 못했어요.`);
-   if(actual<clip.seconds-.15)mismatches.push(`${i+1}번 컷: 설정 ${Number(clip.seconds.toFixed(2))}초 / 파일 ${Number(actual.toFixed(2))}초`);
-  }finally{source?.dispose();}
+// Adapt the transient playback plan only. Leave clip data and opening speed intact.
+function fitStorySegment(segment,actual){
+ if(!Number.isFinite(actual)||actual<=0)throw Error('영상 길이를 읽지 못했어요.');
+ const available=actual-(segment.start||0);
+ if(available<=0)throw Error('재생할 구간이 없어요.');
+ if(segment.intro){
+  segment.seconds=Math.min(segment.seconds,available/(segment.playbackRate||1));
+  return false;
  }
- if(mismatches.length)throw Error(`영상 길이가 달라 저장을 진행하지 않았어요.\n${mismatches.join('\n')}\n기존 컷은 유지돼요. 해당 컷의 앨범 원본을 설정한 길이로 다시 가져온 뒤 확인해 주세요.`);
+ if(available<segment.seconds-.15){
+  segment.playbackRate=available/segment.seconds;
+  if(segment.playbackRate<.0625)throw Error('영상이 너무 짧아 속도를 맞출 수 없어요. 기존 컷은 유지돼요.');
+  return true;
+ }
+ return false;
 }

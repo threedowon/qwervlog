@@ -1,13 +1,22 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs');
-const source=fs.readFileSync('imported.js','utf8');
-function setup(durations){let active=0,closed=0;const c={cancelled:false,openImportedVideo:async blob=>{assert.equal(active,0);active++;return {video:{duration:durations[blob]},dispose(){active--;closed++;}}}};vm.createContext(c);vm.runInContext(source.slice(source.indexOf('async function validateStoryDurations')),c);return {c,closed:()=>closed};}
-test('duration audit lists all shortened cuts and disposes every decoder without changing clips',async()=>{
- const {c,closed}=setup([1.99,6,2]);const clips=[{seconds:4.67,playbackBlob:1},{seconds:6,playbackBlob:2},{seconds:3,sourceBlob:3}];
- // Use string blob handles, including index zero.
- clips[0].playbackBlob='0';clips[1].playbackBlob='1';clips[2].sourceBlob='2';const before=JSON.stringify(clips);
- await assert.rejects(c.validateStoryDurations(clips),e=>(/1번 컷: 설정 4.67초 \/ 파일 1.99초/.test(e.message)&&/3번 컷/.test(e.message)&&!/2번 컷/.test(e.message)));
- assert.equal(closed(),3);assert.equal(JSON.stringify(clips),before);
+const c=vm.createContext({$:()=>({}),cancelled:false});
+for(const file of ['imported.js','recover.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
+test('8 short sources keep the 30 second story, captions and order',()=>{
+ const clips=[3,4,4,4,4,4,4,3].map((seconds,id)=>({seconds,id,caption:'작업'+id}));
+ const before=JSON.stringify(clips);
+ const plan=clips.map(clip=>({clip,seconds:clip.seconds}));
+ for(const s of plan){assert.equal(c.fitStorySegment(s,2),true);assert.equal(s.seconds*s.playbackRate,2);}
+ assert.equal(plan.reduce((n,s)=>n+s.seconds,0),30);assert.equal(JSON.stringify(clips),before);
 });
-test('duration audit tolerates encoder rounding and leaves frame-backed clips alone',async()=>{
- const {c,closed}=setup({ok:1.99});await c.validateStoryDurations([{seconds:2,playbackBlob:'ok'},{seconds:6,frames:['a']}]);assert.equal(closed(),1);
+test('rounding, full clips and opening stay at native speed',()=>{
+ for(const s of [{seconds:2},{seconds:1},{seconds:.7,intro:true}]){assert.equal(c.fitStorySegment(s,1.99),false);assert.equal(s.playbackRate,undefined);}
+ assert.throws(()=>c.fitStorySegment({seconds:2},NaN));
+});
+test('reindex only when short and prefer verified complete data',async()=>{
+ const file={type:'video/mp4'},flat={},closed=[];
+ c.loadVideoFile=async b=>({video:{duration:b===file?2:4},dispose:()=>closed.push(b)});
+ c.flattenRecording=async()=>flat;
+ assert.equal((await c.openRecording(file,4)).video.duration,4);assert.deepEqual(closed,[file]);
+ c.flattenRecording=async()=>{throw Error('unsupported')};
+ assert.equal((await c.openRecording(file,4)).video.duration,2);
 });
