@@ -82,3 +82,9 @@
 .clip .repairRow{flex:0 0 100%;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:6px 2px 0;border-top:1px solid #eee;color:#b33225;font-size:12px;line-height:1.45;word-break:keep-all}
 .clip .repairRow[hidden]{display:none}
 .repairRow button{flex:none;background:#fff0ed;color:#ab2d20;font-size:12px;font-weight:600;border-radius:14px;min-height:44px;padding:0 12px}
+.clip .replaceClip{display:grid;place-items:center;min-width:40px;min-height:44px;color:#555;touch-action:manipulation}
+.clip .replaceClip svg{width:20px;height:20px;pointer-events:none}
+.clip .replaceClip:active{background:#eee}
+.clip .edit{word-break:keep-all;line-height:1.45}
+@media(max-width:400px){.clip{column-gap:1px}.clip .edit{padding-inline:4px}}
+@media(max-width:350px){.clip .edit{word-break:normal}.clip .replaceClip,.clip .modifyClip{min-width:34px}}

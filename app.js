@@ -407,7 +407,7 @@ function reorderClipsByIds(items,ids){const map=new Map(items.map(c=>[c.id,c]));
 function bindClipDrag(item){
  let drag=null;
  item.addEventListener('pointerdown',e=>{
-  if(busy||e.button!==0||e.target.closest('.deleteClip,.modifyClip,.repairRow')||(!item.classList.contains('selected')&&!e.target.closest('.dragHandle')))return;
+  if(busy||e.button!==0||e.target.closest('.deleteClip,.modifyClip,.replaceClip,.repairRow')||(!item.classList.contains('selected')&&!e.target.closest('.dragHandle')))return;
   if(clips.length<2)return;
   const r=item.getBoundingClientRect();drag={id:e.pointerId,startY:e.clientY,y:e.clientY,offset:e.clientY-r.top,rect:r,ghost:null,raf:0,active:false};
   item.setPointerCapture(e.pointerId);

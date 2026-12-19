@@ -22,6 +22,13 @@ function addRepairRow(item,clip,i){
   input.onchange=()=>{const file=input.files[0];input.value='';if(file)void replaceVideo(clip,file);};
   input.click();
  };
+ const swap=document.createElement('button');
+ swap.type='button';swap.className='replaceClip';swap.disabled=busy;
+ swap.title='영상 다시 가져오기';
+ swap.setAttribute('aria-label',(i+1)+'번 컷 영상 교체');
+ swap.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h17m-4-4 4 4-4 4M21 16H4m4 4-4-4 4-4"/></svg>';
+ swap.onclick=pick.onclick;
+ item.insertBefore(swap,item.querySelector('.modifyClip'));
  row.append(label,pick);item.append(row);showIssue(item,clip);
 }
 function canScan(){return !busy&&!$('galleryScreen').hidden&&!document.hidden;}
