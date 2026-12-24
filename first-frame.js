@@ -25,13 +25,6 @@ async function paintFirstFrame(video,surface,position=0,abort=()=>cancelled||doc
  throw Error('첫 화면을 읽지 못했어요. 해당 컷의 원본을 확인해 주세요.');
 }
 async function primeSegment(media,segment,index,position){
- if(media.staged){
-  const surface=media.staged;
-  drawSequenceFrame(surface,media.photos,segment,index,[0,0,surface.width,surface.height]);
-  media.staged=null;surface.width=surface.height=0;
-  await media.start(position,segment.playbackRate||1);
-  return;
- }
  const source=await media.frame(index);
  if(!source||!('videoWidth' in source)){
   await media.start?.(position,segment.playbackRate||1);
@@ -49,19 +42,3 @@ async function primeSegment(media,segment,index,position){
  }finally{surface.width=surface.height=0;}
 }
 
-// Preview only: keep one paused decoder and its verified frame until the cut.
-// A failed speculative read falls back to normal loading at the boundary.
-async function stagePreviewFrame(media,segment,abort){
- const source=await media.frame(0);
- if(!source||!('videoWidth' in source)||abort())return;
- const surface=document.createElement('canvas');
- surface.width=canvas.width;surface.height=canvas.height;
- const dispose=media.dispose?.bind(media);
- media.dispose=()=>{surface.width=surface.height=0;dispose?.();};
- const position=segment.start||0;
- if(position)await seekDecodedFrame(source,position,abort);
- await paintFirstFrame(source,surface,position,abort);
- if(abort())throw Error('미리보기를 중단했어요.');
- if(Math.abs(source.currentTime-position)>.002)await seekDecodedFrame(source,position,abort);
- media.staged=surface;
-}

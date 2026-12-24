@@ -23,6 +23,7 @@ function closeSequencePreview(){
  const dialog=document.getElementById('sequencePreview');
  if(!dialog.open)return;
  cancelled=true;
+ dropTimeline();
  dialog.close();
  sequenceHadFullscreen=false;
  if(document.fullscreenElement===dialog)void document.exitFullscreen().catch(()=>{});

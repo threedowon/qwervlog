@@ -10,7 +10,7 @@ function setup(fullscreen=false){
  nodes.viewer.append(nodes.preview);nodes.viewer.append(nodes.camera);nodes.preview.nextSibling=nodes.camera;
  const document={getElementById:id=>nodes[id],fullscreenElement:null,addEventListener(type,fn){events[type]=fn;},async exitFullscreen(){this.fullscreenElement=null;}};
  if(fullscreen)nodes.sequencePreview.requestFullscreen=async()=>{document.fullscreenElement=nodes.sequencePreview;};
- const context=vm.createContext({document,cancelled:false,busy:false,sequence(){}});
+ const context=vm.createContext({document,cancelled:false,busy:false,dropTimeline(){},sequence(){}});
  vm.runInContext(fs.readFileSync('preview.js','utf8'),context);
  return {context,nodes,events,document,focused:()=>focused};
 }
