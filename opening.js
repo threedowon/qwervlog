@@ -47,7 +47,7 @@ function drawOpeningTitle(title,customText='',customColor,subtitle=''){
   ctx.fillStyle='#fff';
   ctx.font="600 24px -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', Arial, sans-serif";
   ctx.shadowColor='rgba(0,0,0,.65)';ctx.shadowBlur=5;
-  const y=lines.length?center+(lines.length-1)*lineHeight/2+size*.58+18:480;
+  const y=lines.length?center+(lines.length-1)*lineHeight/2+size*.58+24:480;
   ctx.fillText(subtitle,270,y,440);
  }
  ctx.restore();
