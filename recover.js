@@ -67,14 +67,14 @@ async function flattenRecording(file){
 }
 
 // Only use a replacement after the browser has decoded it and verified its length.
-async function openRecording(blob,seconds,abort=()=>cancelled){
- const original=await loadVideoFile(blob,abort);
+async function openRecording(blob,seconds,abort=()=>cancelled,passive=false){
+ const original=await loadVideoFile(blob,abort,passive);
  if(original.video.duration>=seconds-.15||!blob.type?.includes('mp4'))return original;
  let retry;
  try{
   const flat=await flattenRecording(blob);
   if(flat&&!abort()){
-   retry=await loadVideoFile(flat,abort);
+   retry=await loadVideoFile(flat,abort,passive);
    if(retry.video.duration>original.video.duration+.05&&retry.video.duration<=seconds+.15){
     original.dispose();return retry;
    }

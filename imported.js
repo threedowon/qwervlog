@@ -24,8 +24,8 @@ async function importGalleryVideo(file){
  }catch(error){status(error.message);}
  finally{source?.dispose();$('galleryUpload').value='';lock(false);}
 }
-async function prepareImportedClip(clip){
- const source=await openImportedVideo(clip.sourceBlob);
+async function prepareImportedClip(clip,preload){
+ const source=preload?await loadVideoFile(clip.sourceBlob,preload,true):await openImportedVideo(clip.sourceBlob);
  return {photos:[],diagnostic:()=>playbackDiagnostic(source.video),duration:source.video.duration,position:()=>source.video.currentTime,frame:async()=>source.video,start:async(position=0,rate=1)=>{source.video.playbackRate=rate;await seekDecodedFrame(source.video,position,()=>cancelled);await source.video.play();},dispose:source.dispose};
 }
 $('galleryUpload').onchange=e=>void importGalleryVideo(e.target.files[0]);
@@ -36,8 +36,8 @@ function compactRecording(clip,file){
  const frames=collageFrames(clip),bounds=photoIndicesFor(clip).map(i=>clip.sourceBounds?.[i]||[0,0,clip.width,clip.height]);
  const old=clip.frames;clip.playbackBlob=file;clip.frames=frames;clip.sourceBounds=bounds;clip.photoIndices=[0,1,2];old.length=0;
 }
-async function prepareRecordedClip(clip){
- const source=await openRecording(clip.playbackBlob,clip.seconds);
+async function prepareRecordedClip(clip,preload){
+ const source=await openRecording(clip.playbackBlob,clip.seconds,preload,!!preload);
 
  try{
   const photos=await Promise.all(collageFrames(clip).map(image));

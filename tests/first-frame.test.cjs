@@ -25,3 +25,11 @@ test('never publish transparent or cancelled first frames',async()=>{
  assert.equal(surface.width,0);c.cancelled=true;await assert.rejects(c.primeSegment(media,{},0,0),/중단/);
  assert.ok(log.every(([op])=>op==='seek'));
 });
+test('preview validates offscreen without playing, then presents cached frame on transition',async()=>{
+ const {c,log,media,surface}=harness(2);
+ await c.stagePreviewFrame(media,{id:2},()=>false);
+ assert.deepEqual(log,[]);assert.equal(media.staged,surface);
+ await c.primeSegment(media,{id:2},0,0);
+ assert.deepEqual(log,[['draw',2],['play',0]]);
+ assert.equal(surface.width,0);
+});

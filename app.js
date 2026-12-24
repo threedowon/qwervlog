@@ -205,9 +205,9 @@ async function importVideo(file){
  finally{if(snapshotCanvas){snapshotCanvas.width=0;snapshotCanvas.height=0;snapshotCanvas=null;}source?.dispose();$('upload').value='';lock(false);}
 }
 // Decode only a small moving window, not every full-HD frame in every clip.
-async function prepareClip(clip){
- if(clip.playbackBlob)return prepareRecordedClip(clip);
- if(clip.sourceBlob)return prepareImportedClip(clip);
+async function prepareClip(clip,preload){
+ if(clip.playbackBlob)return prepareRecordedClip(clip,preload);
+ if(clip.sourceBlob)return prepareImportedClip(clip,preload);
  const cache=new Map();
  const get=i=>{if(!cache.has(i))cache.set(i,image(clip.frames[i]));return cache.get(i);};
  const photos=await Promise.all(collageFrames(clip).map(image));
@@ -218,11 +218,16 @@ async function prepareClip(clip){
   return get(i);
  }};
 }
-async function sequence(exporting,onlyOpening=false){if(!clips.length||busy)return;const plan=sequencePlan(clips,opening,onlyOpening);if(!plan.length)return;if(!exporting){previewOpeningOnly=onlyOpening;openSequencePreview();}cancelled=false;lock(true);releaseCamera();if(exporting){if(resultURL)URL.revokeObjectURL(resultURL);resultURL=null;resultBlob=null;$('result').removeAttribute('src');$('result').load();$('downloadArea').hidden=true;}$('empty').hidden=true;let recorder=null,outputStream=null;const resources=new Set();let finished=false;const prepare=async clip=>{const media=await prepareClip(clip);if(finished){media.dispose?.();throw Error('미리보기가 종료됐어요.');}resources.add(media);return media;};try{if(exporting)requireCompleteStory();status('컷을 준비하고 있어요…');const openingMedia=await prepareOpeningMedia(plan,exporting);for(const m of openingMedia.values())resources.add(m);let media=openingMedia.get(plan[0])||await prepare(plan[0].clip);let chunks=[];if(exporting){if(!window.MediaRecorder||!canvas.captureStream)throw Error('이 브라우저에서는 영상 저장을 지원하지 않아요. 최신 Safari 또는 Chrome에서 열어주세요.');let type=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));if(!type)throw Error('지원되는 영상 저장 형식을 찾지 못했어요.');outputStream=canvas.captureStream(30);recorder=new MediaRecorder(outputStream,{mimeType:type,videoBitsPerSecond:16000000});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}}
+async function sequence(exporting,onlyOpening=false){if(!clips.length||busy)return;const plan=sequencePlan(clips,opening,onlyOpening);if(!plan.length)return;if(!exporting){previewOpeningOnly=onlyOpening;openSequencePreview();}cancelled=false;lock(true);releaseCamera();if(exporting){if(resultURL)URL.revokeObjectURL(resultURL);resultURL=null;resultBlob=null;$('result').removeAttribute('src');$('result').load();$('downloadArea').hidden=true;}$('empty').hidden=true;let recorder=null,outputStream=null;const resources=new Set();let finished=false;const prepare=async (clip,preload)=>{const media=await prepareClip(clip,preload);if(finished){media.dispose?.();throw Error('미리보기가 종료됐어요.');}resources.add(media);return media;};try{if(exporting)requireCompleteStory();status('컷을 준비하고 있어요…');const openingMedia=await prepareOpeningMedia(plan,exporting);for(const m of openingMedia.values())resources.add(m);let media=openingMedia.get(plan[0])||await prepare(plan[0].clip);let chunks=[];if(exporting){if(!window.MediaRecorder||!canvas.captureStream)throw Error('이 브라우저에서는 영상 저장을 지원하지 않아요. 최신 Safari 또는 Chrome에서 열어주세요.');let type=['video/mp4;codecs=avc1.42E01E','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));if(!type)throw Error('지원되는 영상 저장 형식을 찾지 못했어요.');outputStream=canvas.captureStream(30);recorder=new MediaRecorder(outputStream,{mimeType:type,videoBitsPerSecond:16000000});recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)}}
+let upcoming=null;
 for(let index=0;index<plan.length;index++){
  const segment=plan[index],clip=segment.clip;
  // Safari must not warm up another video while this clip is being recorded.
- if(index>0){if(openingMedia.has(segment))media=openingMedia.get(segment);else media=await prepare(clip);}
+ if(index>0){
+  media=openingMedia.get(segment)||await upcoming;
+  upcoming=null;
+  if(!media&&!cancelled)media=await prepare(clip);
+ }
  if(cancelled)throw Error("미리보기를 중단했어요.");
  if(media.duration!=null){
   const issue=durationIssue(clip,media.duration);
@@ -238,6 +243,23 @@ for(let index=0;index<plan.length;index++){
  await primeSegment(media,segment,firstIndex,sourceStart);
  if(recorder?.state==='inactive')recorder.start(1000);else if(recorder?.state==='paused')recorder.resume();
  const start=performance.now();let lastMediaTime=media.position?.()??0,lastAdvance=start;
+ const next=plan[index+1];
+ if(!exporting&&next&&!openingMedia.has(next)){
+  const abort=()=>finished||cancelled||document.hidden;
+  upcoming=prepare(next.clip,abort).then(async ready=>{
+   try{
+    if(abort())throw Error('cancelled');
+    await stagePreviewFrame(ready,next,abort);
+    return ready;
+   }catch(e){
+    if(resources.delete(ready))ready.dispose?.();
+    return null;
+   }
+  },()=>null);
+ }
+ const progress=(segment.intro?'오프닝':'본편')+' · '+(index+1)+' / '+plan.length+' 컷';
+ status((exporting?'1080p 영상 만드는 중':'이어서 보는 중')+' · '+progress);
+ if(!exporting)$('sequenceProgress').textContent=progress;
 
  await new Promise((resolve,reject)=>{async function step(now){try{
   if(cancelled||document.hidden)throw Error('재생 / 저장을 중단했어요. 화면을 켜두고 다시 시도해주세요.');
@@ -247,7 +269,7 @@ for(let index=0;index<plan.length;index++){
   const frameIndex=Math.min(clip.frames.length-1,Math.floor((sourceStart+elapsed*playbackRate)/clip.seconds*clip.frames.length));
   const source=media.frameAt?await media.frameAt(sourceStart+elapsed*playbackRate):await media.frame(frameIndex);
   if(source&&!(source.seeking||source.readyState<2))drawSequenceFrame(source,media.photos,segment,frameIndex,media.bounds);
-  status(`${exporting?'1080p 영상 만드는 중':'이어서 보는 중'} · ${segment.intro?'오프닝':'본편'} ${index+1}/${plan.length} 컷`);if(!exporting)$('sequenceProgress').textContent=`${segment.intro?'오프닝':'본편'} · ${index+1} / ${plan.length} 컷`;requestAnimationFrame(step);
+  requestAnimationFrame(step);
  }catch(e){reject(e)}}requestAnimationFrame(step)});
  if(index+1<plan.length&&!openingMedia.has(plan[index+1])&&recorder?.state==='recording')recorder.pause();
  media.dispose?.();resources.delete(media);openingMedia.delete(segment);
