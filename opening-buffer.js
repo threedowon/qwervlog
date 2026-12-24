@@ -18,7 +18,8 @@ async function prepareOpeningMedia(plan,exporting){
      for(let i=0;i<count;i++){
       if(cancelled||document.hidden)throw Error('오프닝 준비를 중단했어요.');
       await seekDecodedFrame(source.video,(segment.start||0)+i/30,()=>cancelled);
-      context.drawImage(source.video,0,0,surface.width,surface.height);
+      if(i===0)await paintFirstFrame(source.video,surface,segment.start||0);
+      else context.drawImage(source.video,0,0,surface.width,surface.height);
       const blob=await new Promise((resolve,reject)=>surface.toBlob(value=>value?resolve(value):reject(Error('오프닝 이미지를 준비하지 못했어요.')),'image/jpeg',.92));bytes+=blob.size;
       // Never risk a Safari reload by growing the temporary cache without bound.
       if(bytes>64*1024*1024){const error=Error('opening-buffer-budget');error.bufferBudget=true;throw error;}
