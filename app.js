@@ -465,3 +465,17 @@ $('openingCustomText').addEventListener('blur',()=>{clearTimeout(openingTextSave
 
 $('openingCustomColor').addEventListener('input',()=>{opening.customColor=validOpeningColor($('openingCustomColor').value);syncOpening();});
 $('openingCustomColor').addEventListener('change',()=>{opening.customColor=validOpeningColor($('openingCustomColor').value);void saveOpening();});
+
+let subtitleTimer;
+function updateSubtitle(saveNow){
+ const field=$('openingSubtitle');
+ opening.subtitle=field.value;
+ $('downloadArea').hidden=true;
+ clearTimeout(subtitleTimer);
+ if(saveNow)void saveOpening();
+ else subtitleTimer=setTimeout(()=>void saveOpening(),350);
+}
+$('openingSubtitle').addEventListener('input',()=>updateSubtitle(false));
+$('openingSubtitle').addEventListener('blur',()=>updateSubtitle(true));
+$('openingSubtitle').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)e.target.blur();});
+$('tokyoPreset').onclick=()=>{if(!busy){$('openingSubtitle').value='Tokyo · Day 01';updateSubtitle(true);}};

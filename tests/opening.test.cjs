@@ -21,3 +21,26 @@ test('custom color restores safely and reaches intro drawing only',()=>{const se
 test('timelapse intro keeps original speed and output duration',()=>{const plan=c.sequencePlan([{id:'a',mode:'timelapse',seconds:6}],{ids:['a'],seconds:.7});assert.equal(plan[0].playbackRate,undefined);assert.equal(plan[0].seconds,.7);assert.equal(plan[1].seconds,6);assert.equal(plan[1].playbackRate,undefined);});
 
 test('half-resolution opening uses buffer bounds instead of original full-HD bounds',()=>{let args;c.draw=(...v)=>args=v;c.clipLayout=()=>[];const clip={caption:'',time:'',collage:false,sourceBounds:[[0,0,1080,1920]]};c.drawSequenceFrame({width:540,height:960},[],{clip,intro:false},0,[0,0,540,960]);assert.deepEqual(Array.from(args[6]),[0,0,540,960]);c.drawSequenceFrame({},[],{clip,intro:false});assert.deepEqual(Array.from(args[6]),[0,0,1080,1920]);});
+
+test('optional subtitle stays centered in opening only, across preview and export sizes',()=>{
+ const clip={id:'x',seconds:2,time:'18:00',caption:'일상'};
+ for(const width of [540,1080])for(const title of ['making','life','custom']){
+  const calls=[],body=[];
+  c.canvas={width,height:width*16/9};c.ctx={save(){},restore(){},scale(){},fillText(t,x,y){calls.push({t,x,y,color:this.fillStyle});}};
+  c.draw=(...v)=>body.push(v);c.clipLayout=()=>[];
+  const plan=c.sequencePlan([clip],c.normalizeOpening({ids:['x'],title,customText:'my trip',subtitle:' Tokyo · Day 01 '}));
+  for(const segment of plan)c.drawSequenceFrame({},[],segment);
+  assert.equal(calls.at(-1).t,'Tokyo · Day 01');assert.equal(calls.at(-1).color,'#fff');
+  assert.equal(calls.at(-1).x,270);assert.ok(calls.at(-1).y>calls.at(-2).y);
+  assert.equal(calls.filter(v=>v.t==='Tokyo · Day 01').length,1);
+  assert.deepEqual(body.map(v=>v.slice(2,4)),[['',''],['일상','18:00']]);
+ }
+});
+test('legacy settings remain subtitle free and edits persist after reload',async()=>{
+ assert.equal(c.normalizeOpening({}).subtitle,'');
+ const saved={};c.$=()=>({});c.storageReady=Promise.resolve();
+ c.clipStore={write:fn=>fn({put:(v,k)=>saved[k]=v})};
+ vm.runInContext("opening.subtitle='Tokyo · Day 02'",c);
+ await c.saveOpening();assert.equal(c.normalizeOpening(saved.opening).subtitle,'Tokyo · Day 02');
+ vm.runInContext("opening.subtitle='  '",c);await c.saveOpening();assert.equal(saved.opening.subtitle,'');
+});

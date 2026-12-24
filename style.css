@@ -88,3 +88,9 @@
 .clip .edit{word-break:keep-all;line-height:1.45}
 @media(max-width:400px){.clip{column-gap:1px}.clip .edit{padding-inline:4px}}
 @media(max-width:350px){.clip .edit{word-break:normal}.clip .replaceClip,.clip .modifyClip{min-width:34px}}
+.subtitleField{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;margin:12px 0}
+.subtitleField label{font-size:13px;font-weight:600}
+.subtitleField small{font-size:11px;color:#777;font-weight:400}
+#tokyoPreset{background:#ededeb;color:#333;min-height:36px;padding:6px 12px;border-radius:18px;font-size:12px}
+#openingSubtitle{grid-column:1/-1;display:block;width:100%;min-width:0;min-height:46px;border:1px solid #ddd;border-radius:12px;background:#fff;color:#222;padding:10px 12px;font:16px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;touch-action:auto;user-select:text;-webkit-user-select:text}
+#openingSubtitle:focus{outline:2px solid #88baff;outline-offset:2px}
