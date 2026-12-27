@@ -2,7 +2,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const c={};vm.createContext(c);vm.runInContext(fs.readFileSync('opening.js','utf8'),c);
 test('four selections produce 2.8s opening in list order without mutating originals',()=>{const clips=[1,2,3,4].map(id=>({id:String(id),seconds:2,frames:['first','last']})),before=JSON.stringify(clips);const plan=c.sequencePlan(clips,{ids:['4','2','1','3'],seconds:.7});assert.equal(plan.length,8);assert.equal(plan.slice(0,4).reduce((n,c)=>n+c.seconds,0),2.8);assert.deepEqual(Array.from(plan,c=>c.clip.id),['1','2','3','4','1','2','3','4']);assert.equal(JSON.stringify(clips),before);assert.equal(plan[4].seconds,2);});
 test('short sources clamp, removed IDs ignored, empty selection gives original story',()=>{const clips=[{id:'a',seconds:.4},{id:'b',seconds:3}];assert.equal(c.sequencePlan(clips,{ids:['gone','a'],seconds:.7},true)[0].seconds,.4);assert.equal(c.sequencePlan(clips,{ids:[],seconds:.7},true).length,0);assert.equal(c.sequencePlan(clips,{ids:[],seconds:.7}).length,2);});
-test('stored settings restore and invalid duration is bounded',()=>{assert.equal(c.normalizeOpening(undefined).seconds,.7);assert.equal(c.normalizeOpening({seconds:99}).seconds,1.5);assert.equal(c.normalizeOpening({seconds:-3}).seconds,.3);assert.equal(c.normalizeOpening({ids:['a','a',7],seconds:.5}).ids.length,1);});
+test('stored settings restore and invalid duration is bounded',()=>{assert.equal(c.normalizeOpening(undefined).seconds,.4);assert.equal(c.normalizeOpening({seconds:99}).seconds,1.5);assert.equal(c.normalizeOpening({seconds:-3}).seconds,.3);assert.equal(c.normalizeOpening({ids:['a','a',7],seconds:.5}).ids.length,1);});
 test('title presets restore and get copied only onto opening segments',()=>{assert.equal(c.normalizeOpening({title:'life'}).title,'life');assert.equal(c.normalizeOpening({title:'none'}).title,'custom');assert.equal(c.normalizeOpening({}).title,'making');const plan=c.sequencePlan([{id:'a',seconds:2}],{ids:['a'],seconds:.7,title:'life'});assert.equal(plan[0].title,'life');assert.equal(plan[1].title,undefined);});
 test('opening title replaces captions only in intro, leaving original clip and main story intact',()=>{
  const drawn=[],text=[];c.draw=(...args)=>drawn.push(args);c.clipLayout=()=>[];c.canvas={width:1080,height:1920};c.ctx={save(){},restore(){},scale(){},fillText:(...args)=>text.push(args)};
@@ -43,4 +43,14 @@ test('legacy settings remain subtitle free and edits persist after reload',async
  vm.runInContext("opening.subtitle='Tokyo · Day 02'",c);
  await c.saveOpening();assert.equal(c.normalizeOpening(saved.opening).subtitle,'Tokyo · Day 02');
  vm.runInContext("opening.subtitle='  '",c);await c.saveOpening();assert.equal(saved.opening.subtitle,'');
+});
+test('old default migrates to 0.4, five cuts give two seconds, explicit new choices survive',()=>{
+ const ids=['1','2','3','4','5'],clips=ids.map(id=>({id,seconds:1}));
+ const value=c.normalizeOpening({ids,seconds:.7,subtitle:'Tokyo · Day 01'});
+ const plan=c.sequencePlan(clips,value);
+ assert.equal(plan.slice(0,5).reduce((n,s)=>n+s.seconds,0),2);
+ assert.ok(plan.slice(0,5).every(s=>s.subtitle===value.subtitle&&s.seconds===.4));
+ assert.ok(plan.slice(5).every(s=>s.seconds===1));
+ assert.equal(c.normalizeOpening({...value,seconds:'0.7'}).seconds,.7);
+ assert.equal(c.normalizeOpening({seconds:.5}).seconds,.5);
 });

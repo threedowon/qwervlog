@@ -4,8 +4,15 @@ function validOpeningColor(value){return /^#[0-9a-f]{6}$/i.test(value||'')?value
 function openingColor(title,color){return title==='making'?'#fff8cd':title==='custom'?validOpeningColor(color):'#fff8cd';}
 const OPENING_TITLES={making:['things','I’m','making'],life:['day','in my','life']};
 function subtitleText(value){return typeof value==='string'?value.replace(/[\r\n]+/g,' ').slice(0,48).trim():'';}
-let opening={subtitle:'',ids:[],seconds:.7,title:'making',customText:'',customColor:'#fff8cd'};
-function normalizeOpening(value){return {subtitle:subtitleText(value?.subtitle),customColor:validOpeningColor(value?.customColor),customText:typeof value?.customText==='string'?value.customText.slice(0,160):'',title:value?.title==='none'?'custom':['making','life','custom'].includes(value?.title)?value.title:'making',ids:Array.isArray(value?.ids)?[...new Set(value.ids.filter(id=>typeof id==='string'))]:[],seconds:Number.isFinite(Number(value?.seconds))?Math.max(.3,Math.min(1.5,Math.round(Number(value.seconds)*10)/10)):.7};}
+const DEFAULT_OPENING_SECONDS=.4;
+function openingDuration(value){
+ const seconds=Number(value?.seconds);
+ // Migrate the previous default only. Future explicit 0.7s choices persist.
+ if(!Number.isFinite(seconds)||(!value?.durationVersion&&seconds===.7))return DEFAULT_OPENING_SECONDS;
+ return Math.max(.3,Math.min(1.5,Math.round(seconds*10)/10));
+}
+let opening=normalizeOpening();
+function normalizeOpening(value){return {subtitle:subtitleText(value?.subtitle),customColor:validOpeningColor(value?.customColor),customText:typeof value?.customText==='string'?value.customText.slice(0,160):'',title:value?.title==='none'?'custom':['making','life','custom'].includes(value?.title)?value.title:'making',ids:Array.isArray(value?.ids)?[...new Set(value.ids.filter(id=>typeof id==='string'))]:[],durationVersion:1,seconds:openingDuration(value)};}
 function sequencePlan(clips,settings,onlyOpening=false){
  const ids=new Set(settings.ids),intro=clips.filter(c=>ids.has(c.id)&&!c.sourceBlob).map(clip=>({clip,start:0,seconds:Math.min(settings.seconds,clip.seconds),intro:true,subtitle:subtitleText(settings.subtitle),title:settings.title||'making',customText:settings.customText||'',customColor:validOpeningColor(settings.customColor)}));
  return onlyOpening?intro:[...intro,...clips.map(clip=>({clip,seconds:clip.seconds,intro:false}))];
@@ -25,7 +32,7 @@ function syncOpening(){
 }
 async function saveOpening(){
  $('downloadArea').hidden=true;await storageReady;
- if(clipStore)try{const value={subtitle:subtitleText(opening.subtitle),ids:[...opening.ids],seconds:opening.seconds,title:opening.title,customText:opening.customText||'',customColor:validOpeningColor(opening.customColor)};await clipStore.write(s=>s.put(value,'opening'));}catch(e){status('오프닝 설정은 현재 화면에만 반영됐어요.');}
+ if(clipStore)try{const value={durationVersion:1,subtitle:subtitleText(opening.subtitle),ids:[...opening.ids],seconds:opening.seconds,title:opening.title,customText:opening.customText||'',customColor:validOpeningColor(opening.customColor)};await clipStore.write(s=>s.put(value,'opening'));}catch(e){status('오프닝 설정은 현재 화면에만 반영됐어요.');}
 }
 
 function openingTitleLines(title,customText=''){

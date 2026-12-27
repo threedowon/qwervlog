@@ -10,7 +10,7 @@ async function run(stalled=false,intro=false,only=false,ranges=[],buffered=false
 test('mixed clips export sequentially, pause only between clips and start recording after source playback',async()=>{const {c,events}=await run();assert.ok(c.resultBlob);assert.ok(events.indexOf('dispose1')<events.indexOf('prepare2'));assert.ok(events.indexOf('play1')<events.indexOf('record'));assert.ok(events.indexOf('pause')<events.indexOf('prepare2'));assert.ok(events.indexOf('play2')<events.indexOf('resume'));assert.ok(events.includes('stop-track'));});
 test('stalled source aborts export instead of publishing a frozen video',async()=>{const {c,message,events}=await run(true);assert.equal(c.resultBlob,null);assert.match(message,/본편 · 목록 1번 컷 재생이 멈췄/);assert.ok(events.includes('dispose1'));assert.ok(events.includes('stop-track'));});
 
-test('intro is prepended while full clips remain in export',async()=>{const {events,message}=await run(false,true);assert.deepEqual(events.filter(e=>e.startsWith('prepare')),['prepare1','prepare2','prepare1','prepare2']);assert.match(message,/5.4초/);});
+test('intro is prepended while full clips remain in export',async()=>{const {events,message}=await run(false,true);assert.deepEqual(events.filter(e=>e.startsWith('prepare')),['prepare1','prepare2','prepare1','prepare2']);assert.match(message,/4\.8초/);});
 test('opening-only preview does not play the main story',async()=>{const {events,c}=await run(false,true,true);assert.deepEqual(events.filter(e=>e.startsWith('prepare')),['prepare1','prepare2']);assert.equal(c.resultBlob,null);});
 
 
