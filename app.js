@@ -242,7 +242,7 @@ for(let index=0;index<plan.length;index++){
  const firstIndex=Math.min(clip.frames.length-1,Math.floor(sourceStart/clip.seconds*clip.frames.length));
  await primeSegment(media,segment,firstIndex,sourceStart);
  if(recorder?.state==='inactive')recorder.start(1000);else if(recorder?.state==='paused')recorder.resume();
- const start=performance.now();let lastMediaTime=media.position?.()??0,lastAdvance=start;
+ const start=performance.now();let lastMediaTime=media.position?.()??0,lastAdvance=start,seekPreview=false;
  const progress=(segment.intro?'오프닝':'본편')+' · '+(index+1)+' / '+plan.length+' 컷';
  status((exporting?'1080p 영상 만드는 중':'이어서 보는 중')+' · '+progress);
  if(!exporting)$('sequenceProgress').textContent=progress;
@@ -251,9 +251,20 @@ for(let index=0;index<plan.length;index++){
   if(cancelled||document.hidden)throw Error('재생 / 저장을 중단했어요. 화면을 켜두고 다시 시도해주세요.');
   const elapsed=(now-start)/1000;
   if(elapsed>=segment.seconds){resolve();return;}
-  if(media.position){const position=media.position();if(position>lastMediaTime+.005){lastMediaTime=position;lastAdvance=now;}else if(now-lastAdvance>1000&&position<(media.duration||clip.seconds)-.15)throw Error(`${segment.intro?'오프닝':'본편'} · 목록 ${clips.indexOf(clip)+1}번 컷 재생이 멈췄어요.\n${media.diagnostic?.()||'재생 시간 진행 없음'} · 설정 ${clip.seconds.toFixed(2)}초\n이 진단 내용을 캡처해서 보내주세요.`);}
+  if(media.position&&!seekPreview){
+   const position=media.position();
+   if(position>lastMediaTime+.005){lastMediaTime=position;lastAdvance=now;}
+   else if(!exporting&&now-lastAdvance>=200&&position<(media.duration||clip.seconds)-.05){
+    // Safari can report playing and ready while its media clock stays at zero.
+    seekPreview=true;
+   }else if(exporting&&now-lastAdvance>1000&&position<(media.duration||clip.seconds)-.15)throw Error(`${segment.intro?'오프닝':'본편'} · 목록 ${clips.indexOf(clip)+1}번 컷 재생이 멈췄어요.\n${media.diagnostic?.()||'재생 시간 진행 없음'} · 설정 ${clip.seconds.toFixed(2)}초\n이 진단 내용을 캡처해서 보내주세요.`);}
   const frameIndex=Math.min(clip.frames.length-1,Math.floor((sourceStart+elapsed*playbackRate)/clip.seconds*clip.frames.length));
   const source=media.frameAt?await media.frameAt(sourceStart+elapsed*playbackRate):await media.frame(frameIndex);
+  if(seekPreview){
+   if(!source.paused)source.pause();
+   await seekDecodedFrame(source,sourceStart+elapsed*playbackRate,()=>cancelled||document.hidden);
+   if(cancelled||document.hidden)throw Error('미리보기를 중단했어요.');
+  }
   if(source&&!(source.seeking||source.readyState<2))drawSequenceFrame(source,media.photos,segment,frameIndex,media.bounds);
   requestAnimationFrame(step);
  }catch(e){reject(e)}}requestAnimationFrame(step)});

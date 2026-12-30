@@ -25,3 +25,12 @@ test('budget fallback and cancellation restore 1080p canvas and free decoders',a
  c.cancelled=true;await assert.rejects(c.continuousPreview(plan),/중단/);
  assert.equal(c.canvas.width,1080);assert.equal(c.canvas.height,1920);assert.equal(c.canvas.style.visibility,'');assert.equal(stats().active,0);
 });
+
+test('detailed frames adapt to the byte budget without dropping cuts',async()=>{
+ const {c,plan,drawn}=setup();
+ let quality;
+ c.canvas.toBlob=(done,type,q)=>{quality=q;done({size:q*310000});};
+ assert.ok(await c.continuousPreview(plan));
+ assert.ok(quality<.85);
+ assert.equal(drawn.length,240);
+});

@@ -9,7 +9,8 @@ function checkPreview(){
 async function buildTimeline(plan){
  const frames=[],ends=[],total=plan.reduce((n,s)=>n+s.seconds,0);
  const width=total<=15?540:total<=38?396:288;
- let bytes=0,seconds=0;
+ const budget=56*1024*1024,target=budget/Math.max(1,Math.ceil(total*30));
+ let bytes=0,seconds=0,quality=.85;
  const scratch=document.createElement('canvas');
  scratch.width=width;scratch.height=width*16/9;
  const c=scratch.getContext('2d');
@@ -45,8 +46,14 @@ async function buildTimeline(plan){
       drawSequenceFrame(scratch,media.photos,s,k,[0,0,width,scratch.height]);
      }else drawSequenceFrame(await media.frame(k),media.photos,s,k,media.bounds);
      if((i-first)%5===0)$('sequenceProgress').textContent='미리보기 준비 중 · '+(index+1)+' / '+plan.length+'컷 · '+Math.floor(i/(30*total)*100)+'%';
-     const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.85));
-     if(!blob||bytes+blob.size>56*1024*1024)return null;
+     // Lower preview JPEG quality early if this scene would exhaust the timeline.
+     const encode=()=>new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+     let blob=await encode();
+     if(blob&&blob.size>target&&quality>.52){
+      quality=Math.max(.52,quality-.12);
+      blob=await encode();
+     }else if(blob&&blob.size<target*.65)quality=Math.min(.85,quality+.015);
+     if(!blob||bytes+blob.size>budget)return null;
      bytes+=blob.size;frames.push(blob);
     }
     seconds+=s.seconds;
